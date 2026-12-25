@@ -95,4 +95,4 @@ See [CHANGELOG.md](CHANGELOG.md) for a full release history. The current release
 
 ## License
 
-[MIT](LICENSE)
+MIT © [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

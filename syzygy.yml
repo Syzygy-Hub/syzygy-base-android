@@ -1,5 +1,10 @@
-layer: base
-version: "3.0.0"
+name: syzygy-base-android
+type: base
+platform: android
+language: kotlin
+package_manager: jitpack
+license: MIT
+version: 3.0.0
 syzygy_foundation: "3.0.0"
 contracts:
   - name: foundation

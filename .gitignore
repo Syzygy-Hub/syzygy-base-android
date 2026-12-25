@@ -1,38 +1,66 @@
-# Gradle files
-.gradle/
-build/
+# Syzygy Android .gitignore (same template in every Android repo)
 
-# Local configuration file (sdk path, etc)
-local.properties
+# macOS
+.DS_Store
+.DS_Store?
+**/.DS_Store
+._*
+.Spotlight-V100
+.Trashes
 
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.aab
-*.apk
-output-metadata.json
-
-# IntelliJ
-*.iml
+# Editors and IDEs
 .idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
 misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
 
-# Keystore files
-*.jks
-*.keystore
+# Local configuration (SDK path etc.)
+local.properties
 
-# Google Services (e.g. APIs or Firebase)
-google-services.json
+# Gradle and build output
+.gradle/
+build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+output-metadata.json
+coverage/
 
-# Android Profiling
+# Compiled and packaged files
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.war
+*.nar
+*.ear
+*.aab
+*.apk
+*.zip
+*.tar.gz
+*.rar
+
+# Logs and crash / profiling dumps
+*.log
+hs_err_pid*
+replay_pid*
 *.hprof
 
-# macOS
-.DS_Store
-**/.DS_Store
+# Keys and service config
+*.jks
+*.keystore
+google-services.json
+
+# Other toolchains
+.swiftpm/
+xcuserdata/
+node_modules/
+
+# Tool scratch files
+*.ctxt
+.mtj.tmp/
