@@ -14,3 +14,30 @@ jobs:
     with:
       java_version: '17'
       coverage: false
+
+  setup-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run setup.sh on a copy and check that no old names remain
+        run: |
+          set -euo pipefail
+          if [ ! -d app/src/main/java/com/syzygyhub/base ]; then
+            echo "This project has already been renamed; nothing to check."
+            exit 0
+          fi
+          COPY="$RUNNER_TEMP/renamed"
+          cp -R . "$COPY"
+          cd "$COPY"
+          ./setup.sh --name "My App" --id com.example.myapp
+          if grep -rniE 'syzygybase|com[./]syzygyhub[./]base|com[./]aks' \
+            app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts gradle.properties gradle; then
+            exit 1
+          fi
+          if find app/src -path '*com/syzygyhub*' -o -path '*com/aks*' -o -iname '*syzygybase*' | grep .; then
+            exit 1
+          fi
+          if ./setup.sh --name "My App" --id com.example.myapp; then
+            echo "A second run must fail."
+            exit 1
+          fi

@@ -1,197 +1,132 @@
 package com.syzygyhub.base.di
 
 import android.content.Context
-import com.syzygy.services.auth.JWTAuthProvider
+import com.syzygy.services.crashreporting.CrashReporter
+import com.syzygy.services.networking.AuthenticatedNetworkClient
 import com.syzygy.services.networking.OkHttpNetworkClient
-import com.syzygy.services.persistence.EncryptedStorageProvider
+import com.syzygy.services.persistence.SecureStorageProvider
+import com.syzygyhub.base.BuildConfig
+import com.syzygyhub.base.config.AppConfig
+import com.syzygyhub.base.crash.NoOpCrashReporter
+import com.syzygyhub.base.demo.demoBackend
 import com.syzygyhub.base.features.auth.data.AuthRepository
-import com.syzygyhub.base.features.auth.domain.AuthUseCase
-import com.syzygyhub.base.features.auth.presentation.LoginViewModel
-import com.syzygyhub.base.network.TokenRefreshNetworkClient
+import com.syzygyhub.base.features.auth.domain.AuthRepositoryProtocol
+import com.syzygyhub.core.configuration.ConfigKey
 import com.syzygyhub.core.configuration.ConfigRegistry
 import com.syzygyhub.core.di.Container
 import com.syzygyhub.core.di.Lifetime
-import com.syzygyhub.core.di.register
 import com.syzygyhub.core.eventbus.EventBus
+import com.syzygyhub.core.featureflags.FeatureFlagProvider
 import com.syzygyhub.core.featureflags.InMemoryFeatureFlagProvider
 import com.syzygyhub.core.lifecycle.AppLifecycleTracker
 import com.syzygyhub.core.logging.ConsoleLogDestination
 import com.syzygyhub.core.logging.Logger
 import com.syzygyhub.core.navigation.Router
 import com.syzygyhub.core.scheduling.CoroutineScheduler
+import com.syzygyhub.core.scheduling.Scheduler
 import com.syzygyhub.foundation.contracts.auth.AuthProvider
 import com.syzygyhub.foundation.contracts.logging.LogLevel
 import com.syzygyhub.foundation.contracts.network.NetworkClientProtocol
 import com.syzygyhub.foundation.contracts.storage.StorageProvider
+import com.syzygyhub.foundation.sharedtypes.SyzygyEnvironment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import java.net.URI
+import kotlin.reflect.KClass
+
+private val API_BASE_URL = ConfigKey("api.base_url", "")
+
+/** Host of the demo backend. It never leaves the process. */
+private const val DEMO_BASE_URL = "https://demo.invalid"
 
 /**
- * Wires all 5 Syzygy layers using Core's [Container].
+ * The app's only registration list, on Core's [Container]. Entries are registered in
+ * dependency order and [start] resolves them in that same order.
  *
- * Registers singletons for:
- *  - Logger (Core)
- *  - NetworkClientProtocol → OkHttpNetworkClient (Services)
- *  - AuthProvider → JWTAuthProvider (Services)
- *  - StorageProvider → EncryptedStorageProvider (Services)
- *  - StateStore (Core)
- *  - EventBus (Core)
- *  - Router (Core)
- *  - CoroutineScheduler / Scheduler (Core)
- *  - InMemoryFeatureFlagProvider / FeatureFlagProvider (Core)
- *  - ConfigRegistry (Core)
- *  - AppLifecycleTracker (Core)
- *
- * Instantiate once from [com.syzygyhub.base.SyzygyBaseApplication] and reach it via
- * [com.syzygyhub.base.SyzygyBaseApplication.appModule].
+ * The parameters exist so that tests can replace platform and network pieces.
  */
-class AppModule(private val applicationContext: Context) {
-    /** Root application scope for long-lived coroutines. */
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class AppModule(
+    context: Context,
+    private val config: AppConfig = AppConfig(BuildConfig.API_BASE_URL, BuildConfig.ENVIRONMENT),
+    private val storage: () -> StorageProvider = { SecureStorageProvider(context.applicationContext) },
+    private val transport: NetworkClientProtocol? = null,
+    private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+) {
+    val container = Container()
 
-    /** The wired Core DI container. Call [setup] before resolving dependencies. */
-    val container: Container = Container()
+    private val types = mutableListOf<KClass<*>>()
 
-    /**
-     * Registers all dependencies in the container.
-     * Must be called once from [com.syzygyhub.base.SyzygyBaseApplication.onCreate].
-     */
-    fun setup() {
-        // ── Foundation / Core ──────────────────────────────────────────────
+    /** Every registered type, in registration order. */
+    val registeredTypes: List<KClass<*>> get() = types
 
-        container.register<Logger>(Lifetime.SINGLETON) { _ ->
+    init {
+        register(AppConfig::class) { config }
+        register(Logger::class) {
             Logger().apply {
-                addDestination(ConsoleLogDestination(), LogLevel.DEBUG)
+                // Release builds have no destination, so nothing is logged.
+                if (BuildConfig.DEBUG) addDestination(ConsoleLogDestination(), LogLevel.DEBUG)
             }
         }
-
-        container.register<EventBus>(Lifetime.SINGLETON) { _ ->
-            EventBus()
+        register(CrashReporter::class) { NoOpCrashReporter() }
+        register(ConfigRegistry::class) {
+            val environment = if (BuildConfig.DEBUG) SyzygyEnvironment.DEBUG else SyzygyEnvironment.PRODUCTION
+            ConfigRegistry(environment).apply { set(API_BASE_URL, config.baseUrl.orEmpty()) }
         }
-
-        container.register<Router>(Lifetime.SINGLETON) { _ ->
-            Router()
-        }
-
-        container.register<CoroutineScheduler>(Lifetime.SINGLETON) { _ ->
-            CoroutineScheduler(appScope)
-        }
-
-        container.register<InMemoryFeatureFlagProvider>(Lifetime.SINGLETON) { _ ->
-            InMemoryFeatureFlagProvider()
-        }
-
-        container.register<ConfigRegistry>(Lifetime.SINGLETON) { _ ->
-            ConfigRegistry()
-        }
-
-        container.register<AppLifecycleTracker>(Lifetime.SINGLETON) { _ ->
-            AppLifecycleTracker()
-        }
-
-        // ── Services ───────────────────────────────────────────────────────
-
-        container.register<EncryptedStorageProvider>(Lifetime.SINGLETON) { _ ->
-            EncryptedStorageProvider()
-        }
-
-        container.register<StorageProvider>(Lifetime.SINGLETON) { c ->
-            c.resolve(EncryptedStorageProvider::class)
-        }
-
-        container.register<OkHttpNetworkClient>(Lifetime.SINGLETON) { _ ->
-            OkHttpNetworkClient()
-        }
-
-        container.register<JWTAuthProvider>(Lifetime.SINGLETON) { c ->
-            JWTAuthProvider(
-                storage = c.resolve(EncryptedStorageProvider::class),
-                networkClient = c.resolve(OkHttpNetworkClient::class),
+        register(EventBus::class) { EventBus() }
+        register(Router::class) { Router() }
+        register(Scheduler::class) { CoroutineScheduler(appScope) }
+        register(InMemoryFeatureFlagProvider::class) { InMemoryFeatureFlagProvider() }
+        register(FeatureFlagProvider::class) { it.resolve(InMemoryFeatureFlagProvider::class) }
+        register(AppLifecycleTracker::class) { AppLifecycleTracker() }
+        register(StorageProvider::class) { storage() }
+        register(AuthRepository::class) { authRepository(it.resolve(StorageProvider::class)) }
+        register(AuthRepositoryProtocol::class) { it.resolve(AuthRepository::class) }
+        register(AuthProvider::class) { it.resolve(AuthRepository::class).authProvider }
+        register(NetworkClientProtocol::class) {
+            val host = if (demo != null) URI(DEMO_BASE_URL).host else config.apiHost
+            AuthenticatedNetworkClient(
+                base = network,
+                auth = it.resolve(AuthProvider::class),
+                allowedHosts = listOfNotNull(host),
             )
         }
-
-        container.register<AuthProvider>(Lifetime.SINGLETON) { c ->
-            c.resolve(JWTAuthProvider::class)
-        }
-
-        // ── 401 refresh interceptor ────────────────────────────────────────
-        // Wraps OkHttpNetworkClient; on HTTP 401 refreshes the JWT and retries once.
-        container.register<TokenRefreshNetworkClient>(Lifetime.SINGLETON) { c ->
-            TokenRefreshNetworkClient(
-                delegate = c.resolve(OkHttpNetworkClient::class),
-                authProvider = c.resolve(JWTAuthProvider::class),
-            )
-        }
-
-        container.register<NetworkClientProtocol>(Lifetime.SINGLETON) { c ->
-            c.resolve(TokenRefreshNetworkClient::class)
-        }
-
-        // ── StateStore (register once you define AppState and AppAction) ─────────────
-        // StateStore<State, Action> is generic — define your own types first.
-        //
-        // Example:
-        //   data class AppState(val isLoggedIn: Boolean = false, val user: User? = null)
-        //   sealed class AppAction { data class Login(val user: User) : AppAction(); object Logout : AppAction() }
-        //   val appReducer: Reducer<AppState, AppAction> = { state, action ->
-        //       when (action) {
-        //           is AppAction.Login  -> state.copy(isLoggedIn = true, user = action.user)
-        //           is AppAction.Logout -> state.copy(isLoggedIn = false, user = null)
-        //       }
-        //   }
-        //
-        //   container.register<StateStore<AppState, AppAction>>(Lifetime.SINGLETON) { _ ->
-        //       StateStore(initial = AppState(), reducer = appReducer)
-        //   }
-        //
-        // See syzygy-core-android for the full StateStore API.
-
-        // ── AI Layer registrations (add after syzygy-ai-android is available on JitPack) ──
-        // implementation("com.github.Syzygy-Hub:syzygy-ai-android:3.0.0")
-        //
-        // container.register<LLMProvider>(Lifetime.SINGLETON) { _ ->
-        //     DefaultLLMProvider()   // replace with concrete AI layer impl name from syzygy-ai-android
-        // }
-        // container.register<AgentProtocol>(Lifetime.SINGLETON) { c ->
-        //     DefaultAgent(llm = c.resolve(LLMProvider::class))
-        // }
-        // container.register<EmbeddingProvider>(Lifetime.SINGLETON) { _ ->
-        //     DefaultEmbeddingProvider()
-        // }
-        // container.register<RAGProvider>(Lifetime.SINGLETON) { c ->
-        //     DefaultRAGProvider(embeddings = c.resolve(EmbeddingProvider::class))
-        // }
-        // container.register<MemoryManager>(Lifetime.SINGLETON) { _ ->
-        //     DefaultMemoryManager()
-        // }
-        // container.register<NamespacedMemoryManager>(Lifetime.SINGLETON) { c ->
-        //     NamespacedMemoryManager(base = c.resolve(MemoryManager::class))
-        // }
     }
 
     /**
-     * Factory for [LoginViewModel]. Called from [MainActivity].
-     *
-     * Uses [runBlocking] to resolve singletons from the container on the main thread.
-     * In production you would use a ViewModel factory that suspends properly.
+     * Resolves everything in registration order and restores the stored session. The first
+     * screen is shown once the session leaves `LOADING`.
      */
-    fun provideLoginViewModel(): LoginViewModel =
-        runBlocking {
-            val authProvider = container.resolve(JWTAuthProvider::class)
-            // AuthApi is Retrofit-based; a real implementation would resolve it via OkHttpNetworkClient/Retrofit.
-            // For now we supply a no-op stub so the app compiles and the DI wiring is demonstrable.
-            val authRepository = AuthRepository(NoOpAuthApi, authProvider)
-            val authUseCase = AuthUseCase(authRepository)
-            LoginViewModel(authUseCase)
-        }
-}
+    suspend fun start() {
+        registeredTypes.forEach { container.resolve(it) }
+        container.resolve(AuthRepository::class).restore()
+    }
 
-/** Stub Retrofit API used until a real back-end URL is configured. */
-private object NoOpAuthApi : com.syzygyhub.base.features.auth.data.AuthApi {
-    override suspend fun login(
-        email: String,
-        password: String
-    ) = throw UnsupportedOperationException("Configure a real AuthApi via Retrofit to enable login")
+    private fun <T : Any> register(
+        type: KClass<T>,
+        factory: suspend (Container) -> T,
+    ) {
+        types.add(type)
+        container.register(type, Lifetime.SINGLETON, factory)
+    }
+
+    // Debug builds without a base URL talk to the demo backend; release has none.
+    private val demo: NetworkClientProtocol? by lazy { if (config.apiBaseUrl.isBlank()) demoBackend() else null }
+
+    private val network: NetworkClientProtocol by lazy {
+        transport ?: demo ?: OkHttpNetworkClient(
+            // A redirect could carry credentials to another host.
+            client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build(),
+        )
+    }
+
+    private fun authRepository(storage: StorageProvider) =
+        AuthRepository(
+            baseUrl = if (demo != null) DEMO_BASE_URL else config.baseUrl,
+            transport = network,
+            storage = storage,
+            scope = appScope,
+            isDemoMode = demo != null,
+        )
 }

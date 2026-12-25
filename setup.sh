@@ -1,100 +1,149 @@
 #!/usr/bin/env bash
 #
-# setup.sh — rename this Android Clean Architecture boilerplate to a new app.
+# setup.sh — turn this template into your app (run once, on macOS or Linux).
 #
-# Usage: ./setup.sh MyApp
+# Usage: ./setup.sh --name "My App" --id com.example.myapp
 #
-# Renames all occurrences of "Boilerplate" / "boilerplate" throughout the
-# project (applicationId, package folders, Kotlin package declarations and
-# imports, app name, rootProject.name, CI references) to the given app name.
-#
-# Does NOT run a gradle build, touch README.md, or modify .gitignore.
+# Changes the display name, the namespace and application id, the project, theme and
+# Application class names, and moves the source packages. The Syzygy library names stay.
 
 set -euo pipefail
+export LC_ALL=C
+
+OLD_ID="com.syzygyhub.base"
+OLD_PATH="com/syzygyhub/base"
+OLD_NAME="SyzygyBase"
 
 usage() {
-    echo "Usage: $0 <NewAppName>"
-    echo "Example: $0 MyApp"
+    echo "Usage: $0 --name \"My App\" --id com.example.myapp" >&2
     exit 1
 }
 
-if [[ $# -lt 1 || -z "${1:-}" ]]; then
-    usage
-fi
-
-NEW_NAME_RAW="$1"
-
-# Only allow alphanumeric app names (keeps package/identifier rules valid).
-if [[ ! "$NEW_NAME_RAW" =~ ^[A-Za-z][A-Za-z0-9]*$ ]]; then
-    echo "Error: app name must start with a letter and contain only letters and digits." >&2
+fail() {
+    echo "Error: $1" >&2
     exit 1
-fi
+}
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+NAME=""
+ID=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --name) [[ $# -ge 2 ]] || usage; NAME="$2"; shift 2 ;;
+        --id) [[ $# -ge 2 ]] || usage; ID="$2"; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[[ -n "$NAME" && -n "$ID" ]] || usage
 
-OLD_PASCAL="Boilerplate"
-OLD_LOWER="boilerplate"
+NAME_RE='^[A-Za-z][A-Za-z0-9 ]{0,39}$'
+ID_RE='^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
+[[ "$NAME" =~ $NAME_RE && "$NAME" != *" " ]] ||
+    fail "--name must start with a letter and use only letters, digits and spaces (40 at most)."
+[[ "$ID" =~ $ID_RE ]] || fail "--id must look like com.example.myapp (lower case, at least two parts)."
+[[ ".$ID." != *.syzygy.* && ".$ID." != *.syzygyhub.* ]] || fail "--id must not use a Syzygy package."
 
-NEW_PASCAL="${NEW_NAME_RAW}"
-NEW_LOWER="$(echo "$NEW_NAME_RAW" | tr '[:upper:]' '[:lower:]')"
-
-OLD_PACKAGE="com.aks.${OLD_LOWER}"
-NEW_PACKAGE="com.aks.${NEW_LOWER}"
-
-echo "Renaming project: ${OLD_PASCAL} -> ${NEW_PASCAL}"
-echo "Package: ${OLD_PACKAGE} -> ${NEW_PACKAGE}"
-
-# 1. Move package folder structure under app/src/*/java
-for SRC_ROOT in app/src/main/java app/src/test/java app/src/androidTest/java; do
-    OLD_DIR="${SRC_ROOT}/com/aks/${OLD_LOWER}"
-    NEW_DIR="${SRC_ROOT}/com/aks/${NEW_LOWER}"
-    if [[ -d "$OLD_DIR" ]]; then
-        mkdir -p "$(dirname "$NEW_DIR")"
-        git mv "$OLD_DIR" "$NEW_DIR" 2>/dev/null || mv "$OLD_DIR" "$NEW_DIR"
-    fi
+KEYWORDS=" abstract as assert boolean break byte case catch char class const continue default do double else
+ enum extends false final finally float for fun goto if implements import in instanceof int interface is long
+ native new null object package private protected public return short static strictfp super switch synchronized
+ this throw throws transient true try typealias typeof val var void volatile when while "
+KEYWORDS="${KEYWORDS//$'\n'/}"
+IFS=. read -r -a PARTS <<< "$ID"
+for PART in "${PARTS[@]}"; do
+    [[ "$KEYWORDS" != *" $PART "* ]] || fail "--id part '$PART' is a Java or Kotlin keyword."
 done
 
-# 2. Rename file contents: package declarations, imports, class name references, strings.
-#    Order matters: replace the longer/more specific token first.
-TEXT_FILES=$(grep -rlI \
-    -e "$OLD_PACKAGE" \
-    -e "$OLD_PASCAL" \
-    -e "$OLD_LOWER" \
-    . \
-    --exclude-dir=.git \
-    --exclude-dir=.gradle \
-    --exclude-dir=.idea \
-    --exclude-dir=build \
-    --exclude=setup.sh \
-    --exclude=README.md \
-    --exclude=.gitignore \
-    2>/dev/null || true)
+# "my app" -> "MyApp", for class, theme and project names.
+PASCAL="$(echo "$NAME" | awk '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')"
+[[ "$(echo "$PASCAL" | tr '[:upper:]' '[:lower:]')" != *syzygybase* ]] || fail "--name must differ from the template's."
 
-if [[ -n "$TEXT_FILES" ]]; then
-    while IFS= read -r FILE; do
-        [[ -f "$FILE" ]] || continue
-        sed -i.bak \
-            -e "s/${OLD_PACKAGE}/${NEW_PACKAGE}/g" \
-            -e "s/${OLD_PASCAL}/${NEW_PASCAL}/g" \
-            -e "s/${OLD_LOWER}/${NEW_LOWER}/g" \
-            "$FILE"
-        rm -f "${FILE}.bak"
-    done <<< "$TEXT_FILES"
-fi
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# 3. Rename any remaining files whose *name* contains "Boilerplate" (e.g. BoilerplateApplication.kt).
-find . \
-    \( -path ./.git -o -path ./.gradle -o -path ./.idea -o -name build \) -prune -o \
-    -type f -name "*${OLD_PASCAL}*" -print | while IFS= read -r FILE; do
-    DIR="$(dirname "$FILE")"
-    BASE="$(basename "$FILE")"
-    NEW_BASE="${BASE//${OLD_PASCAL}/${NEW_PASCAL}}"
-    if [[ "$BASE" != "$NEW_BASE" ]]; then
-        git mv "$FILE" "${DIR}/${NEW_BASE}" 2>/dev/null || mv "$FILE" "${DIR}/${NEW_BASE}"
-    fi
+[[ -d "app/src/main/java/$OLD_PATH" ]] ||
+    fail "app/src/main/java/$OLD_PATH not found. setup.sh has already been run, or the layout changed."
+
+# Check every expected pattern before changing anything.
+expect() {
+    grep -qF -- "$2" "$1" 2>/dev/null || fail "expected '$2' in $1. Nothing was changed."
+}
+MAIN="app/src/main"
+APP_CLASS="$MAIN/java/$OLD_PATH/${OLD_NAME}Application.kt"
+expect app/build.gradle.kts "namespace = \"$OLD_ID\""
+expect app/build.gradle.kts "applicationId = \"$OLD_ID\""
+expect settings.gradle.kts "rootProject.name = \"$OLD_NAME\""
+expect "$MAIN/res/values/strings.xml" "<string name=\"app_name\">$OLD_NAME</string>"
+expect "$MAIN/res/values/themes.xml" "Theme.$OLD_NAME"
+expect "$MAIN/res/values-night/themes.xml" "Theme.$OLD_NAME"
+expect "$MAIN/AndroidManifest.xml" ".${OLD_NAME}Application"
+expect "$MAIN/AndroidManifest.xml" "@style/Theme.$OLD_NAME"
+expect "$APP_CLASS" "class ${OLD_NAME}Application"
+
+# Portable in-place edit: BSD and GNU sed disagree about -i.
+edit() {
+    local file="$1"
+    shift
+    local tmp
+    tmp="$(mktemp)"
+    sed "$@" "$file" > "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+}
+
+# Keeps imports in ktlint's order after the package name changes.
+sort_imports() {
+    local tmp
+    tmp="$(mktemp)"
+    awk '
+        function key(line,    path) {
+            path = substr(line, 8)
+            if (path ~ /^java\./) return "1" path
+            if (path ~ /^javax\./) return "2" path
+            if (path ~ /^kotlin\./) return "3" path
+            return "0" path
+        }
+        function flush(    i, j, line) {
+            for (i = 2; i <= n; i++) {
+                line = block[i]
+                for (j = i - 1; j >= 1 && key(block[j]) > key(line); j--) block[j + 1] = block[j]
+                block[j + 1] = line
+            }
+            for (i = 1; i <= n; i++) print block[i]
+            n = 0
+        }
+        /^import / { block[++n] = $0; next }
+        { flush(); print }
+        END { flush() }
+    ' "$1" > "$tmp"
+    cat "$tmp" > "$1"
+    rm -f "$tmp"
+}
+
+ID_PATTERN="${OLD_ID//./\\.}"
+
+edit settings.gradle.kts -e "s/rootProject.name = \"$OLD_NAME\"/rootProject.name = \"$PASCAL\"/"
+edit app/build.gradle.kts -e "s/$ID_PATTERN/$ID/g"
+edit "$MAIN/res/values/strings.xml" -e "s|<string name=\"app_name\">$OLD_NAME</string>|<string name=\"app_name\">$NAME</string>|"
+
+while IFS= read -r FILE; do
+    edit "$FILE" \
+        -e "s/$ID_PATTERN/$ID/g" \
+        -e "s/${OLD_NAME}Application/${PASCAL}Application/g" \
+        -e "s/Theme\.$OLD_NAME/Theme.$PASCAL/g"
+    case "$FILE" in *.kt) sort_imports "$FILE" ;; esac
+done < <(find app/src -type f \( -name '*.kt' -o -name '*.xml' \))
+
+mv "$APP_CLASS" "$MAIN/java/$OLD_PATH/${PASCAL}Application.kt"
+
+NEW_PATH="${ID//.//}"
+for ROOT in app/src/*/java; do
+    [[ -d "$ROOT/$OLD_PATH" ]] || continue
+    mkdir -p "$ROOT/$NEW_PATH"
+    cp -R "$ROOT/$OLD_PATH/." "$ROOT/$NEW_PATH/"
+    rm -rf "${ROOT:?}/$OLD_PATH"
+    rmdir "$ROOT/com/syzygyhub" "$ROOT/com" 2>/dev/null || true
 done
 
-chmod +x "$SCRIPT_DIR/setup.sh"
+if grep -rniE "$OLD_NAME|$ID_PATTERN" app/src app/build.gradle.kts settings.gradle.kts; then
+    fail "old names remain (listed above)."
+fi
 
-echo "Done. Project renamed to ${NEW_PASCAL} (package ${NEW_PACKAGE})."
+echo "Done: \"$NAME\" ($ID). Next: ./gradlew build"

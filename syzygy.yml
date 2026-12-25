@@ -4,16 +4,14 @@ platform: android
 language: kotlin
 package_manager: jitpack
 license: MIT
-version: 3.0.0
-syzygy_foundation: "3.0.0"
+version: 3.5.0
+syzygy_foundation: "3.5.0"
 contracts:
   - name: foundation
-    version: "3.0.0"
+    version: "3.5.0"
   - name: core
-    version: "3.0.0"
+    version: "3.5.0"
   - name: services
-    version: "3.0.0"
-  - name: ai
-    version: "3.0.0"
+    version: "3.5.0"
   - name: ui
-    version: "3.0.0"
+    version: "3.5.0"
