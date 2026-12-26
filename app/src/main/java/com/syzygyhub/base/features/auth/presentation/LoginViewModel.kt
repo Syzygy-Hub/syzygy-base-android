@@ -2,7 +2,8 @@ package com.syzygyhub.base.features.auth.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.syzygyhub.base.features.auth.domain.AuthUseCaseProtocol
+import com.syzygyhub.base.features.auth.domain.AuthRepositoryProtocol
+import com.syzygyhub.base.features.auth.domain.LoginError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,67 +14,43 @@ data class LoginUiState(
     val email: String = "",
     val password: String = "",
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
-    val isLoginSuccessful: Boolean = false,
-    val isLoggedOut: Boolean = false,
+    val error: LoginError? = null,
+    val isDemoMode: Boolean = false,
 ) {
     val isSubmitEnabled: Boolean
-        get() = email.isNotBlank() && password.isNotBlank() && !isLoading
+        get() = email.isNotBlank() && password.isNotEmpty() && !isLoading
 }
 
-/**
- * Owns login screen state and delegates all business logic to [AuthUseCaseProtocol].
- * Depends on the domain interface (not [com.syzygyhub.base.features.auth.data.AuthRepository])
- * so it can be unit-tested with a fake use case.
- */
+/** Login screen state. A successful login changes the session, which changes the screen. */
 class LoginViewModel(
-    private val authUseCase: AuthUseCaseProtocol,
+    private val auth: AuthRepositoryProtocol,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(LoginUiState())
+    private val _uiState = MutableStateFlow(LoginUiState(isDemoMode = auth.isDemoMode))
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     fun onEmailChanged(email: String) {
-        _uiState.update { it.copy(email = email, errorMessage = null) }
+        _uiState.update { it.copy(email = email, error = null) }
     }
 
     fun onPasswordChanged(password: String) {
-        _uiState.update { it.copy(password = password, errorMessage = null) }
+        _uiState.update { it.copy(password = password, error = null) }
     }
 
     fun onLoginClicked() {
         val state = _uiState.value
         if (!state.isSubmitEnabled) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-
-            authUseCase.login(state.email, state.password)
-                .onSuccess {
-                    _uiState.update { it.copy(isLoading = false, isLoginSuccessful = true) }
+            val error = auth.login(state.email.trim(), state.password)
+            _uiState.update {
+                // The view model can outlive the screen, so the password is not kept after success.
+                if (error == null) {
+                    LoginUiState(isDemoMode = it.isDemoMode)
+                } else {
+                    it.copy(isLoading = false, error = error)
                 }
-                .onFailure { throwable ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = throwable.message ?: "Login failed. Please try again.",
-                        )
-                    }
-                }
+            }
         }
-    }
-
-    fun consumeError() {
-        _uiState.update { it.copy(errorMessage = null) }
-    }
-
-    fun logout() {
-        viewModelScope.launch {
-            authUseCase.logout()
-            _uiState.update { it.copy(isLoggedOut = true) }
-        }
-    }
-
-    fun consumeLogout() {
-        _uiState.update { it.copy(isLoggedOut = false, isLoginSuccessful = false, email = "", password = "") }
     }
 }

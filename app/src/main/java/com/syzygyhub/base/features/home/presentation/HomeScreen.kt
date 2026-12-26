@@ -2,46 +2,45 @@ package com.syzygyhub.base.features.home.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.syzygyhub.base.R
+import com.syzygyhub.ui.android.components.buttons.SecondaryButton
+import com.syzygyhub.ui.android.components.cards.CardView
+import com.syzygyhub.ui.android.components.navigation.AppBar
 import com.syzygyhub.ui.android.theme.SyzygyThemeProvider
 import com.syzygyhub.ui.android.tokens.Spacing
 
 @Composable
-fun HomeScreen(onLogout: () -> Unit = {}) {
-    Scaffold { innerPadding ->
+fun HomeScreen(onOpenSettings: () -> Unit) {
+    Scaffold(topBar = { AppBar(title = stringResource(R.string.home_title)) }) { innerPadding ->
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(Spacing.lg),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Text(
-                text = "Welcome!",
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                text = "You're logged in.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = Spacing.xs),
-            )
-            Spacer(modifier = Modifier.height(Spacing.lg))
-            Button(onClick = onLogout) {
-                Text(text = "Log Out")
+            CardView(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(Spacing.md)) {
+                    Text(stringResource(R.string.home_welcome), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.home_signed_in), style = MaterialTheme.typography.bodyMedium)
+                }
             }
+            SecondaryButton(
+                text = stringResource(R.string.settings_title),
+                onClick = onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -50,6 +49,6 @@ fun HomeScreen(onLogout: () -> Unit = {}) {
 @Composable
 private fun HomeScreenPreview() {
     SyzygyThemeProvider {
-        HomeScreen()
+        HomeScreen(onOpenSettings = {})
     }
 }

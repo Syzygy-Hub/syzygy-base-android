@@ -1,4 +1,4 @@
-[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-1D9E75?logo=kotlin&logoColor=white&style=flat)](https://kotlinlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-base-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-base-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.0.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-base-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-Kotlin-7F77DD?style=flat)](https://developer.android.com/) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-base-android/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-base-android/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-base-android/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -7,92 +7,84 @@
 
 # syzygy-base-android
 
-Template Android app (Kotlin + Jetpack Compose) that wires all 5 Syzygy layers via the Core DI Container.
-
-## About
-
-syzygy-base-android is a ready-to-clone Android template that wires Foundation, Core, Services, AI, and UI — the 5 Syzygy layers — through the Core DI Container from the moment the app starts. Clone the repo, run `setup.sh` with your app name and package, open in Android Studio, and all five layers resolve automatically from JitPack.
-
-## Platforms
-
-| Platform | Minimum | Build | Status |
-|---|---|---|---|
-| Android | 8.0+ (API 26) | Gradle / JitPack | ✅ Supported |
+Template Android app (Kotlin, Jetpack Compose) with login, home and settings screens, built on the Syzygy
+Foundation, Core, Services and UI libraries at 3.5.0 (from JitPack).
 
 ## Requirements
 
-- Android Studio Meerkat or later
-- Kotlin 2.0+
-- Android API 26+
-- Java 17+
+- Android 10 (API 29) or later on the device
+- Android SDK 37.1 to build, with an Android Studio version that supports Android Gradle Plugin 9.3
+- JDK 17 or later
 
-## Installation
+## Getting started
 
-1. Clone the repository:
-   ```
-   git clone https://github.com/Syzygy-Hub/syzygy-base-android.git
-   ```
-2. Rename the project to your app:
-   ```
-   ./setup.sh YourAppName com.your.package
-   ```
-3. Open the project in Android Studio.
-4. Sync Gradle — JitPack is already configured, and all 5 layers resolve automatically.
-
-## Architecture
-
-The app depends on all 5 Syzygy layers, each pulled from JitPack at version 3.0.0:
-
-| Layer | Coordinate |
-|---|---|
-| Foundation | `com.github.Syzygy-Hub:syzygy-foundation-android:3.0.0` |
-| Core | `com.github.Syzygy-Hub:syzygy-core-android:3.0.0` |
-| Services | `com.github.Syzygy-Hub:syzygy-services-android:3.0.0` |
-| AI | `com.github.Syzygy-Hub:syzygy-ai-android:3.0.0` |
-| UI | `com.github.Syzygy-Hub:syzygy-ui-android:3.0.0` |
-
-DI wiring is in `AppModule.kt`. The application entry point is `SyzygyBaseApplication` / `MainActivity`. The Compose UI entry point is `LoginScreen`, wrapped in `SyzygyThemeProvider`.
-
-## Contents
-
-| Folder | Description |
-|---|---|
-| `core/` | Extension functions and network error types shared across the app |
-| `di/` | `AppModule` — registers all 5 Syzygy layers in the Core DI Container |
-| `features/` | Screen-scoped feature packages (auth, home, settings) |
-| `navigation/` | Navigation wiring stub using Core's `Router` |
-| `network/` | `TokenRefreshNetworkClient` — 401-retry interceptor wrapping `OkHttpNetworkClient` |
-| `storage/` | Storage wiring stub using `EncryptedStorageProvider` |
-| `theme/` | Theme wiring stub using `SyzygyThemeProvider` |
-| `ui/` | Shared UI components |
-| `utils/` | Project-specific Kotlin extension functions |
-
-## Usage
-
-Resolve a ViewModel from the DI container via the `AppModule` getter pattern:
-
-```kotlin
-// In MainActivity or a Composable that has access to the Application
-val appModule = (application as SyzygyBaseApplication).appModule
-val loginViewModel = remember { appModule.provideLoginViewModel() }
+```
+git clone https://github.com/Syzygy-Hub/syzygy-base-android.git
+cd syzygy-base-android
+./setup.sh --name "My App" --id com.example.myapp
+./gradlew build
 ```
 
-Wrap Compose content with `SyzygyThemeProvider` so all components receive the design-system theme:
+`setup.sh` changes the display name, application id, namespace, source packages and the project, theme and
+Application class names. Run it once, on macOS or Linux. It stops without changing anything if the project is
+not the unmodified template.
 
-```kotlin
-SyzygyThemeProvider(theme = SyzygyTheme.default) {
-    // your composable tree
-}
+## Running the app
+
+Open the project in Android Studio and run the `debug` variant. With no API base URL the app is in
+**demo mode** (the login screen says so): sign in with `demo@syzygy.dev` / `demo1234`. The demo backend is
+compiled into debug builds only. A release build with no base URL refuses login with
+"API base URL not configured".
+
+## Pointing at your server
+
+Set the URLs in `gradle.properties` (or pass them with `-P`). They must be `https`.
+
+```
+app.apiBaseUrl.dev=https://dev.api.your-domain.com
+app.apiBaseUrl.prod=https://api.your-domain.com
 ```
 
-## Contributing
+`dev` is used by `debug`, `prod` by `release`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) if present, or open a pull request against `main`. All submissions are reviewed before merge.
+| Request | Body | Response |
+|---|---|---|
+| `POST {base}/auth/login` | JSON `{"email","password"}` | `{"access_token","refresh_token","expires_in"}` |
+| `POST {base}/auth/refresh` | form `grant_type=refresh_token&refresh_token=…` | the same shape |
+| `POST {base}/auth/logout` | none; `Authorization: Bearer <access token>` | any; best effort |
 
-## Releases
+- Login answered with 400, 401 or 403 shows "Wrong email or password".
+- Redirects are not followed.
+- The session is restored at launch, also offline. Only a token refresh rejected with 400 or 401 signs the
+  user out; offline or server errors keep the session.
+- For your own API calls, resolve `NetworkClientProtocol` from `AppModule.container`: it adds the access token
+  for your API host only, and refreshes it on 401.
 
-See [CHANGELOG.md](CHANGELOG.md) for a full release history. The current release is `3.0.0`.
+## Release builds
 
-## License
+- R8 is on. Rules are in `app/src/main/keepRules`. Keep `app/build/outputs/mapping` for each release.
+- Release builds are unsigned until you set `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`,
+  `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` in `~/.gradle/gradle.properties` or with `-P`.
+  Never commit them.
+- Crash reporting: `NoOpCrashReporter` does nothing. Register your own `CrashReporter` in `AppModule`.
+- Nothing is logged by the app's `Logger`.
+- Replace the placeholder icon in `app/src/main/res`.
 
-[MIT](LICENSE)
+## Folders
+
+Under `app/src/main/java/com/syzygyhub/base`:
+
+| Folder | Contents |
+|---|---|
+| `config/` | `AppConfig`: base URL and environment |
+| `crash/` | Crash-reporting hook |
+| `di/` | `AppModule`: the one registration list on Core's `Container` |
+| `features/auth/` | `data/`, `domain/` and `presentation/` of login and the session |
+| `features/home/`, `features/settings/` | The signed-in screens |
+| `navigation/` | Chooses the screen from the auth state |
+
+`app/src/debug` holds the demo backend; `app/src/release` returns none.
+
+## Changes and licence
+
+See [CHANGELOG.md](CHANGELOG.md). MIT © [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

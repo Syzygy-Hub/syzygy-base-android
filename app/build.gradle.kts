@@ -17,24 +17,45 @@ android {
         applicationId = "com.syzygyhub.base"
         minSdk = 29
         targetSdk = 36
-        versionCode = 300000
-        versionName = "3.0.0"
+        versionCode = 350000
+        versionName = "3.5.0"
+    }
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    // Placeholders only. Set these in ~/.gradle/gradle.properties or with -P, never in the repository.
+    val releaseStoreFile = providers.gradleProperty("RELEASE_STORE_FILE").orNull
+    if (releaseStoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("RELEASE_KEY_PASSWORD").get()
+            }
+        }
+    }
 
-        buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
+    // debug is the dev environment, release is prod.
+    fun environment(
+        buildType: com.android.build.api.dsl.ApplicationBuildType,
+        name: String,
+    ) {
+        val url = providers.gradleProperty("app.apiBaseUrl.$name").getOrElse("")
+        buildType.buildConfigField("String", "API_BASE_URL", "\"$url\"")
+        buildType.buildConfigField("String", "ENVIRONMENT", "\"$name\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             optimization {
                 enable = true
             }
-            buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
+            signingConfig = signingConfigs.findByName("release")
+            environment(this, "prod")
         }
         debug {
-            buildConfigField("String", "BASE_URL", "\"https://staging-api.example.com/\"")
+            environment(this, "dev")
         }
     }
     compileOptions {
@@ -47,44 +68,34 @@ android {
     }
 }
 
+// Release unit tests prove that the demo login is not in release builds.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) {
+        it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
 
-    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
-
-    implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp.core)
-    implementation(libs.okhttp.logging.interceptor)
 
-    implementation(libs.androidx.security.crypto)
-
-    implementation("com.github.Syzygy-Hub:syzygy-foundation-android:3.0.0")
-    implementation("com.github.Syzygy-Hub:syzygy-core-android:3.0.0")
-    implementation("com.github.Syzygy-Hub:syzygy-services-android:3.0.0")
-    implementation("com.github.Syzygy-Hub:syzygy-ai-android:3.0.0")
-    implementation("com.github.Syzygy-Hub:syzygy-ui-android:3.0.0")
+    implementation(libs.syzygy.foundation)
+    implementation(libs.syzygy.core)
+    implementation(libs.syzygy.services)
+    implementation(libs.syzygy.ui)
 
     testImplementation(libs.junit)
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.12.2")
-    testImplementation("androidx.test:core:1.6.1")
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
@@ -95,15 +106,15 @@ dependencies {
 val ktlintCli: Configuration by configurations.creating
 
 dependencies {
-    ktlintCli("com.pinterest.ktlint:ktlint-cli:1.0.1")
+    ktlintCli(libs.ktlint.cli)
 }
 
 val ktlintCheckSources by tasks.registering(JavaExec::class) {
     group = "verification"
-    description = "Runs ktlint against src/main/java/**/*.kt and src/test/java/**/*.kt"
+    description = "Runs ktlint against src/**/*.kt"
     classpath = ktlintCli
     mainClass.set("com.pinterest.ktlint.Main")
-    args = listOf("src/main/java/**/*.kt", "src/test/java/**/*.kt")
+    args = listOf("src/**/*.kt")
     workingDir = project.projectDir
 }
 
@@ -116,7 +127,7 @@ val ktlintFormatSources by tasks.registering(JavaExec::class) {
     description = "Auto-fixes ktlint violations in src/**/*.kt"
     classpath = ktlintCli
     mainClass.set("com.pinterest.ktlint.Main")
-    args = listOf("-F", "src/main/java/**/*.kt", "src/test/java/**/*.kt")
+    args = listOf("-F", "src/**/*.kt")
     workingDir = project.projectDir
 }
 
