@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [3.5.7] - Unreleased
+
+The template is now a skeleton. The 3.5.0 release is unchanged.
+
+### Added
+- One composition root that also sets up analytics (console, debug only), online/offline, secure storage and AI
+  (`FakeLLMProvider` and in-memory memory)
+- Navigation shell on Core's `Router`, and a blank start screen
+- Off-by-default switches for building against local Syzygy libraries
+
+### Removed
+- Sign-in, home and settings screens, their logic, the demo backend, and their tests and strings
+
 ## [3.5.0] - Unreleased
 
 ### Added

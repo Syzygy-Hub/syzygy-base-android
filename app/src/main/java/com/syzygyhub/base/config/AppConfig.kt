@@ -1,6 +1,10 @@
 package com.syzygyhub.base.config
 
+import com.syzygyhub.core.configuration.ConfigKey
 import java.net.URI
+
+/** The API base URL in Core's `ConfigRegistry`; empty when none is set. */
+val API_BASE_URL = ConfigKey("api.base_url", "")
 
 /**
  * Per-environment settings. [apiBaseUrl] comes from `gradle.properties`

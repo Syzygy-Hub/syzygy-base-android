@@ -4,7 +4,7 @@ platform: android
 language: kotlin
 package_manager: jitpack
 license: MIT
-version: 3.5.0
+version: 3.5.7
 syzygy_foundation: "3.5.0"
 contracts:
   - name: foundation
@@ -14,4 +14,6 @@ contracts:
   - name: services
     version: "3.5.0"
   - name: ui
+    version: "3.5.0"
+  - name: ai
     version: "3.5.0"

@@ -33,6 +33,7 @@ syzygy-foundation = { group = "com.github.Syzygy-Hub", name = "syzygy-foundation
 syzygy-core = { group = "com.github.Syzygy-Hub", name = "syzygy-core-android", version.ref = "syzygy" }
 syzygy-services = { group = "com.github.Syzygy-Hub", name = "syzygy-services-android", version.ref = "syzygy" }
 syzygy-ui = { group = "com.github.Syzygy-Hub", name = "syzygy-ui-android", version.ref = "syzygy" }
+syzygy-ai = { group = "com.github.Syzygy-Hub", name = "syzygy-ai-android", version.ref = "syzygy" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

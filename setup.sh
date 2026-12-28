@@ -41,6 +41,7 @@ ID_RE='^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
     fail "--name must start with a letter and use only letters, digits and spaces (40 at most)."
 [[ "$ID" =~ $ID_RE ]] || fail "--id must look like com.example.myapp (lower case, at least two parts)."
 [[ ".$ID." != *.syzygy.* && ".$ID." != *.syzygyhub.* ]] || fail "--id must not use a Syzygy package."
+[[ "$ID" != *syzygybase* ]] || fail "--id must not contain the template's name."
 
 KEYWORDS=" abstract as assert boolean break byte case catch char class const continue default do double else
  enum extends false final finally float for fun goto if implements import in instanceof int interface is long
