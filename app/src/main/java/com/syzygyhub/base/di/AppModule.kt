@@ -111,8 +111,8 @@ class AppModule(
         register(AuthProvider::class) {
             JWTAuthProvider(
                 storage = it.resolve(SecureStore::class),
-                // Without a base URL there is nothing to refresh against.
-                refreshConfig = config.baseUrl?.let { url -> TokenRefreshConfig("$url/auth/refresh") },
+                // Without an https base URL there is nothing to refresh against.
+                refreshConfig = config.secureBaseUrl?.let { url -> TokenRefreshConfig("$url/auth/refresh") },
                 refreshClient = network,
                 logger = it.resolve(Logger::class),
             )

@@ -11,8 +11,16 @@ A skeleton Android app (Kotlin, Jetpack Compose) on the Syzygy Foundation, Core,
 It has no feature screens: it launches to a blank start screen that shows the app's name. Every layer is set up
 in one place, so that you only add your features.
 
-For a full app grown from this skeleton (sign-in, home, settings, AI chat and demo mode), see the
+## About
+
+Base is the starting point for a new app on the Syzygy libraries: the folder structure, configuration, navigation shell, crash reporting and every layer wired in one place. For a full app grown from this skeleton (sign-in, home, settings, AI chat and demo mode), see the
 [Example app](https://github.com/Syzygy-Hub/syzygy-example-android).
+
+## Platforms
+
+| Platform | Min Version | Package Manager | Status |
+|---|---|---|---|
+| Android | API 29+ | Gradle (libraries from JitPack) | ✅ Supported |
 
 ## Requirements
 
@@ -20,7 +28,7 @@ For a full app grown from this skeleton (sign-in, home, settings, AI chat and de
 - Android SDK 37.1 to build, with an Android Studio version that supports Android Gradle Plugin 9.3
 - JDK 17 or later
 
-## Getting started
+## Installation
 
 ```
 git clone https://github.com/Syzygy-Hub/syzygy-base-android.git
@@ -30,38 +38,37 @@ cd syzygy-base-android
 ```
 
 `setup.sh` changes the display name, application id, namespace, source packages and the project, theme and
-Application class names. The Syzygy library names stay. The name must not contain `SyzygyBase`, and the id must
-not be a `syzygy` or `syzygyhub` package. Run it once, on macOS or Linux. It stops without changing anything if
+Application class names. The Syzygy library names stay. The name has at most 40 characters and must not contain
+`SyzygyBase` or be the name of a Syzygy library, and the id must not be a `syzygy` or `syzygyhub` package. Run it once, on macOS or Linux. It stops without changing anything if
 the project is not the unmodified template.
 
 The paths and packages below are the template's (`com.syzygyhub.base`); after `setup.sh` they are yours.
 
-## Folders
+### Building against local libraries
 
-Under `app/src/main/java/com/syzygyhub/base`:
+The app asks for the published libraries, from JitPack. To build against local checkouts instead, set any of
+`SYZYGY_LOCAL_FOUNDATION`, `SYZYGY_LOCAL_CORE`, `SYZYGY_LOCAL_SERVICES`, `SYZYGY_LOCAL_UI` and
+`SYZYGY_LOCAL_AI` to that library's folder (or `syzygy.localFoundation` and so on in the untracked
+`local.properties`). They are off by default. The 3.5.7 skeleton needs the 3.5.7 libraries; until they are
+published, turn all five on.
 
-| Folder | Contents |
-|---|---|
-| `config/` | `AppConfig` (base URL and environment) and the `API_BASE_URL` configuration key |
-| `crash/` | `NoOpCrashReporter` and the uncaught-exception handler |
-| `di/` | `AppModule`: the composition root, the one registration list on Core's `Container` |
-| `features/` | One folder per feature, with `data/`, `domain/` and `presentation/` as needed. Only `start/` exists |
-| `navigation/` | The navigation shell: `Routes`, `Navigator` and `AppNavigation` |
-| `storage/` | `SecureStore`, the encrypted storage |
+## Architecture
 
-`SyzygyBaseApplication` and `MainActivity` sit beside these folders. Tests are in `app/src/test`.
+**Depends on:** syzygy-foundation-android, syzygy-core-android, syzygy-services-android, syzygy-ui-android, syzygy-ai-android
 
-## Start-up order
+**Used by:** your app
+
+### Start-up order
 
 1. `SyzygyBaseApplication.onCreate` creates `AppModule`, which only records registrations.
-2. It installs the crash handler, then calls `AppModule.start()`, which creates every registered object in order.
+2. It installs the crash handler, which passes uncaught exceptions to `CrashReporter`, then calls `AppModule.start()`, which creates every registered object in order.
 3. It binds `AppLifecycleTracker` to the process lifecycle.
 4. `MainActivity` applies `SyzygyThemeProvider` (light or dark follows the system) and shows `AppNavigation`.
 5. `AppNavigation` resolves the `Navigator` and shows the screen of its current route.
 
 Nothing is sent over the network at launch. A release build launches to the start screen with no configuration.
 
-## What is registered
+### What is registered
 
 Everything is a singleton. Get one with `container.resolve(Type::class)`, which is a `suspend` function.
 
@@ -80,7 +87,7 @@ Everything is a singleton. Get one with `container.resolve(Type::class)`, which 
 | `StorageProvider` | `SharedPreferencesStorageProvider` | Plain values |
 | `SecureStore` | `SecureStorageProvider` (Android Keystore) | Tokens and keys |
 | `ConnectivityProvider` | `AndroidConnectivityProvider` | Online or offline |
-| `AuthProvider` | `JWTAuthProvider` on `SecureStore` | Signed-in state and tokens; refreshes only with a base URL |
+| `AuthProvider` | `JWTAuthProvider` on `SecureStore` | Signed-in state and tokens; refreshes only with an `https` base URL |
 | `NetworkClientProtocol` | `AuthenticatedNetworkClient` | Your API: adds the token for your API host only |
 | `LLMProvider` | `FakeLLMProvider` | AI replies with no key or network |
 | `NamespacedMemoryManager` | `InMemoryMemoryManager` | What the AI remembers, until the app stops |
@@ -88,7 +95,24 @@ Everything is a singleton. Get one with `container.resolve(Type::class)`, which 
 To change an implementation, change its line in `AppModule`. There is no sign-in: a sign-in feature calls
 `AuthProvider.authenticate(token)` with the tokens its server returns.
 
-## Using the Core pieces
+## Contents
+
+Under `app/src/main/java/com/syzygyhub/base`:
+
+| Folder | Contents |
+|---|---|
+| `config/` | `AppConfig` (base URL and environment) and the `API_BASE_URL` configuration key |
+| `crash/` | `NoOpCrashReporter` and the uncaught-exception handler |
+| `di/` | `AppModule`: the composition root, the one registration list on Core's `Container` |
+| `features/` | One folder per feature, with `data/`, `domain/` and `presentation/` as needed. Only `start/` exists |
+| `navigation/` | The navigation shell: `Routes`, `Navigator` and `AppNavigation` |
+| `storage/` | `SecureStore`, the encrypted storage |
+
+`SyzygyBaseApplication` and `MainActivity` sit beside these folders. Tests are in `app/src/test`.
+
+## Usage
+
+### Using the Core pieces
 
 `Router` is used by the shell through `Navigator`, `AppLifecycleTracker` by the Application, and `ConfigRegistry`
 holds the base URL. The rest are ready for your first feature.
@@ -102,6 +126,7 @@ import com.syzygyhub.base.navigation.Routes
 import com.syzygyhub.core.configuration.ConfigRegistry
 import com.syzygyhub.core.di.Container
 import com.syzygyhub.core.eventbus.EventBus
+import com.syzygyhub.core.eventbus.SubscriptionToken
 import com.syzygyhub.core.featureflags.FeatureFlag
 import com.syzygyhub.core.featureflags.FeatureFlagProvider
 import com.syzygyhub.core.featureflags.InMemoryFeatureFlagProvider
@@ -114,12 +139,11 @@ data class NoteAdded(val text: String)
 
 val NOTES_ENABLED = FeatureFlag("notes.enabled", false)
 
-suspend fun coreExamples(container: Container) {
-    // Event bus: publish to whoever subscribed to the type. Cancel the token to stop.
+suspend fun coreExamples(container: Container): SubscriptionToken {
+    // Event bus: publish to whoever subscribed to the type. Events arrive a moment later.
     val events = container.resolve(EventBus::class)
     val token = events.subscribe(NoteAdded::class) { println(it.text) }
     events.publish(NoteAdded("Hello"))
-    token.cancel()
 
     // Configuration: read a typed value.
     val baseUrl = container.resolve(ConfigRegistry::class).get(API_BASE_URL)
@@ -129,9 +153,8 @@ suspend fun coreExamples(container: Container) {
     container.resolve(InMemoryFeatureFlagProvider::class).setValue(NOTES_ENABLED, true)
     println(container.resolve(FeatureFlagProvider::class).value(NOTES_ENABLED))
 
-    // Scheduler: run something later, and cancel it if it is no longer wanted.
-    val task = container.resolve(Scheduler::class).schedule(delayMs = 5_000) { println("Five seconds later") }
-    task.cancel()
+    // Scheduler: run something later. Call cancel() on the returned task if it is no longer wanted.
+    container.resolve(Scheduler::class).schedule(delayMs = 5_000) { println("Five seconds later") }
 
     // Lifecycle: hear about foreground and background.
     container.resolve(AppLifecycleTracker::class).addObserver(
@@ -146,13 +169,16 @@ suspend fun coreExamples(container: Container) {
     val navigator = container.resolve(Navigator::class)
     navigator.go(Routes.START)
     navigator.back()
+
+    // Call cancel() on the token when you no longer want the events; one not yet delivered is dropped.
+    return token
 }
 ```
 
-## Configuration
+### Configuration
 
-The base URL is empty by default. Set it in `gradle.properties` (or pass it with `-P`). It must be `https`;
-anything else counts as not set.
+The base URL is empty by default. Set it in `gradle.properties` (or pass it with `-P`). Release builds accept `https` only; debug builds
+also accept `http`. Anything else counts as not set.
 
 ```
 app.apiBaseUrl.dev=https://dev.api.your-domain.com
@@ -161,16 +187,17 @@ app.apiBaseUrl.prod=https://api.your-domain.com
 
 `dev` is used by `debug`, `prod` by `release`. With a base URL:
 
-- `NetworkClientProtocol` adds the access token to requests for that host, and refreshes it on 401.
+- `NetworkClientProtocol` adds the access token to requests for that host, and refreshes it on 401. The access
+  token is only ever attached over `https`, and a refresh is only set up for an `https` address.
 - A refresh is `POST {base}/auth/refresh`, a form with `grant_type=refresh_token&refresh_token=…`, answered with
   `{"access_token","refresh_token","expires_in"}`.
 - Redirects are not followed.
 
-## Add your first feature
+### Add your first feature
 
 A list of notes, kept on the device.
 
-### 1. State
+**1. State**
 
 `app/src/main/java/com/syzygyhub/base/features/notes/data/NotesRepository.kt`:
 
@@ -234,7 +261,7 @@ class NotesViewModel(private val repository: NotesRepository) : ViewModel() {
 }
 ```
 
-### 2. Screen
+**2. Screen**
 
 `app/src/main/java/com/syzygyhub/base/features/notes/presentation/NotesScreen.kt`:
 
@@ -264,7 +291,7 @@ fun NotesScreen(viewModel: NotesViewModel) {
 }
 ```
 
-### 3. Registration
+**3. Registration**
 
 In `AppModule`, add to the end of the `init` block, with its two imports:
 
@@ -272,7 +299,7 @@ In `AppModule`, add to the end of the `init` block, with its two imports:
 register(NotesRepository::class) { NotesRepository(it.resolve(StorageProvider::class)) }
 ```
 
-### 4. Route
+**4. Route**
 
 Add to `Routes`:
 
@@ -315,7 +342,7 @@ import com.syzygyhub.base.features.notes.presentation.NotesViewModel
 The start screen has no buttons. To open the notes, call `navigator.go(Routes.NOTES)` from a screen of yours, or,
 to try them now, register the `Navigator` with `Routes.NOTES` in `AppModule`.
 
-### 5. Test
+**5. Test**
 
 `app/src/test/java/com/syzygyhub/base/features/notes/NotesRepositoryTest.kt`:
 
@@ -341,15 +368,7 @@ class NotesRepositoryTest {
 
 Run `./gradlew testDebugUnitTest`.
 
-## Building against local libraries
-
-The app asks for the published libraries, from JitPack. To build against local checkouts instead, set any of
-`SYZYGY_LOCAL_FOUNDATION`, `SYZYGY_LOCAL_CORE`, `SYZYGY_LOCAL_SERVICES`, `SYZYGY_LOCAL_UI` and
-`SYZYGY_LOCAL_AI` to that library's folder (or `syzygy.localFoundation` and so on in the untracked
-`local.properties`). They are off by default. The 3.5.7 skeleton needs the 3.5.7 libraries; until they are
-published, turn all five on.
-
-## Release builds
+### Release builds
 
 - R8 is on. Rules are in `app/src/main/keepRules`. Keep `app/build/outputs/mapping` for each release.
 - Release builds are unsigned until you set `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`,
@@ -357,6 +376,14 @@ published, turn all five on.
   Never commit them.
 - Replace the placeholder icon in `app/src/main/res`.
 
-## Changes and licence
+## Contributing
 
-See [CHANGELOG.md](CHANGELOG.md). MIT © [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).
+Contributions are welcome. Please follow the [Syzygy engineering standards](https://github.com/Syzygy-Hub/.github/tree/main/engineering/standards) when submitting pull requests.
+
+## Releases
+
+Releases follow a tag-based flow: a `release/X.X.X` branch, the version in `app/build.gradle.kts` and `syzygy.yml` and an entry in [CHANGELOG.md](CHANGELOG.md), a pull request to `main`, then the version tag. See the [Syzygy Release Standard](https://github.com/Syzygy-Hub/.github/blob/main/engineering/standards/release-standard.md).
+
+## License
+
+MIT © [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

@@ -55,7 +55,10 @@ done
 
 # "my app" -> "MyApp", for class, theme and project names.
 PASCAL="$(echo "$NAME" | awk '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')"
-[[ "$(echo "$PASCAL" | tr '[:upper:]' '[:lower:]')" != *syzygybase* ]] || fail "--name must differ from the template's."
+LOWER="$(echo "$PASCAL" | tr '[:upper:]' '[:lower:]')"
+[[ "$LOWER" != *syzygybase* ]] || fail "--name must differ from the template's."
+PACKAGE_RE='^syzygy(foundation|core|services|ui|ai)(android)?(testing)?$'
+[[ ! "$LOWER" =~ $PACKAGE_RE ]] || fail "--name \"$NAME\" collides with a Syzygy package"
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 

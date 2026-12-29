@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [3.5.7] - Unreleased
+## [3.5.7] - 2026-12-29
 
 The template is now a skeleton. The 3.5.0 release is unchanged.
 
@@ -14,10 +14,15 @@ The template is now a skeleton. The 3.5.0 release is unchanged.
 - Navigation shell on Core's `Router`, and a blank start screen
 - Off-by-default switches for building against local Syzygy libraries
 
+### Changed
+- Debug builds also accept an `http` server address (release builds: `https` only); the access token is only attached, and a refresh only set up, over `https`
+- The crash handler is installed before the app starts
+- `setup.sh` refuses the name of a Syzygy library as the app name
+
 ### Removed
 - Sign-in, home and settings screens, their logic, the demo backend, and their tests and strings
 
-## [3.5.0] - Unreleased
+## [3.5.0] - 2026-12-26
 
 ### Added
 - Working login, session restore, token refresh and logout against `{base}/auth/...`, using Services 3.5.0
@@ -59,3 +64,7 @@ The template is now a skeleton. The 3.5.0 release is unchanged.
 - Android Studio template theme files (Color.kt, Theme.kt, Type.kt, Spacing.kt)
 - Local shadow copies of NetworkClient, ApiError, SecureStorage
 - Hand-rolled DI container replaced by Core DI Container
+
+[3.5.7]: https://github.com/Syzygy-Hub/syzygy-base-android/compare/3.5.0...3.5.7
+[3.5.0]: https://github.com/Syzygy-Hub/syzygy-base-android/compare/3.0.0...3.5.0
+[3.0.0]: https://github.com/Syzygy-Hub/syzygy-base-android/releases/tag/3.0.0
