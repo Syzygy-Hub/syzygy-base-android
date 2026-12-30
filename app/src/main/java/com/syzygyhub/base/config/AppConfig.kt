@@ -14,12 +14,12 @@ val API_BASE_URL = ConfigKey("api.base_url", "")
 data class AppConfig(
     val apiBaseUrl: String,
     val environment: String,
-    /** Debug builds also accept a plain `http` server address; release builds never do. */
+    /** Debug builds also accept `http` to `localhost` or `127.0.0.1`; release builds never do. */
     val allowHttp: Boolean = BuildConfig.DEBUG,
 ) {
     /**
      * The base URL without a trailing slash, or `null` unless it is an `https` URL with a host
-     * (or `http`, when [allowHttp] is set). The access token is only ever attached over `https`.
+     * (or `http` to this device, when [allowHttp] is set). The access token is only ever attached over `https`.
      */
     val baseUrl: String? = apiBaseUrl.trim().trimEnd('/').takeIf { hostOf(it) != null }
 
@@ -34,6 +34,9 @@ data class AppConfig(
     private fun hostOf(url: String): String? =
         runCatching { URI(url) }
             .getOrNull()
-            ?.takeIf { isHttps(it.scheme) || (allowHttp && it.scheme.equals("http", ignoreCase = true)) }
+            ?.takeIf { isHttps(it.scheme) || (allowHttp && isLocalHttp(it)) }
             ?.host
+
+    private fun isLocalHttp(url: URI): Boolean =
+        url.scheme.equals("http", ignoreCase = true) && url.host?.lowercase() in setOf("localhost", "127.0.0.1")
 }

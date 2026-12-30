@@ -178,7 +178,8 @@ suspend fun coreExamples(container: Container): SubscriptionToken {
 ### Configuration
 
 The base URL is empty by default. Set it in `gradle.properties` (or pass it with `-P`). Release builds accept `https` only; debug builds
-also accept `http`. Anything else counts as not set.
+also accept `http` to `localhost` or `127.0.0.1`. Anything else counts as not set. To reach a server on your computer
+from an emulator or device, run `adb reverse tcp:8080 tcp:8080` and use `http://localhost:8080`.
 
 ```
 app.apiBaseUrl.dev=https://dev.api.your-domain.com

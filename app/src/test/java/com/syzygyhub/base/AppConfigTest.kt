@@ -21,17 +21,21 @@ class AppConfigTest {
     }
 
     @Test
-    fun `debug builds also accept http, but never refresh over it`() {
-        val local = config("http://10.0.2.2:8080/", allowHttp = true)
-
-        assertEquals("http://10.0.2.2:8080", local.baseUrl)
-        assertNull(local.secureBaseUrl)
+    fun `debug builds also accept http to this device, but never refresh over it`() {
+        listOf("http://localhost:8080", "http://127.0.0.1:8080", "HTTP://LOCALHOST").forEach {
+            val local = config("$it/", allowHttp = true)
+            assertEquals(it, local.baseUrl)
+            assertNull(it, local.secureBaseUrl)
+        }
+        listOf("http://api.example.test", "http://10.0.2.2:8080", "http://localhost.evil.test").forEach {
+            assertNull(it, config(it, allowHttp = true).baseUrl)
+        }
         assertEquals("https://a.test", config("https://a.test", allowHttp = true).secureBaseUrl)
         assertNull(config("ftp://a.test", allowHttp = true).baseUrl)
     }
 
     @Test
     fun `http is accepted by default only in a debug build`() {
-        assertEquals(BuildConfig.DEBUG, AppConfig("http://a.test", "test").baseUrl != null)
+        assertEquals(BuildConfig.DEBUG, AppConfig("http://localhost", "test").baseUrl != null)
     }
 }
