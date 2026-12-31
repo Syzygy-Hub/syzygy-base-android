@@ -49,8 +49,7 @@ The paths and packages below are the template's (`com.syzygyhub.base`); after `s
 The app asks for the published libraries, from JitPack. To build against local checkouts instead, set any of
 `SYZYGY_LOCAL_FOUNDATION`, `SYZYGY_LOCAL_CORE`, `SYZYGY_LOCAL_SERVICES`, `SYZYGY_LOCAL_UI` and
 `SYZYGY_LOCAL_AI` to that library's folder (or `syzygy.localFoundation` and so on in the untracked
-`local.properties`). They are off by default. The 3.5.7 skeleton needs the 3.5.7 libraries; until they are
-published, turn all five on.
+`local.properties`). They are off by default.
 
 ## Architecture
 

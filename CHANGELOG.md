@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [3.5.7] - 2026-12-29
+## [3.5.7] - 2027-01-01
 
 The template is now a skeleton. The 3.5.0 release is unchanged.
 
@@ -15,6 +15,7 @@ The template is now a skeleton. The 3.5.0 release is unchanged.
 - Off-by-default switches for building against local Syzygy libraries
 
 ### Changed
+- Libraries are at exactly 3.5.7
 - Builds with Gradle 9.6.1, the Android Gradle Plugin 9.3.1 and Kotlin 2.4.21
 - Debug builds also accept an `http` server address on `localhost` or `127.0.0.1` (release builds: `https` only); the access token is only attached, and a refresh only set up, over `https`
 - The crash handler is installed before the app starts
