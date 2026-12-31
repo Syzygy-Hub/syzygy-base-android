@@ -15,6 +15,7 @@ The template is now a skeleton. The 3.5.0 release is unchanged.
 - Off-by-default switches for building against local Syzygy libraries
 
 ### Changed
+- Builds with Gradle 9.6.1, the Android Gradle Plugin 9.3.1 and Kotlin 2.4.21
 - Debug builds also accept an `http` server address on `localhost` or `127.0.0.1` (release builds: `https` only); the access token is only attached, and a refresh only set up, over `https`
 - The crash handler is installed before the app starts
 - `setup.sh` refuses the name of a Syzygy library as the app name
