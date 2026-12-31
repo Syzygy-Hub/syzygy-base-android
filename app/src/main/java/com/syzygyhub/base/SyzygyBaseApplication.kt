@@ -8,6 +8,7 @@ import com.syzygyhub.core.lifecycle.AppLifecycleTracker
 import com.syzygyhub.core.lifecycle.android.bindToProcessLifecycle
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class SyzygyBaseApplication : Application() {
     lateinit var appModule: AppModule
@@ -16,8 +17,9 @@ class SyzygyBaseApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appModule = AppModule(this)
+        // Installed before anything else starts, so that a failure during start-up is reported too.
+        runBlocking { installCrashHandler(appModule.container.resolve(CrashReporter::class)) }
         MainScope().launch {
-            installCrashHandler(appModule.container.resolve(CrashReporter::class))
             appModule.start()
             appModule.container.resolve(AppLifecycleTracker::class).bindToProcessLifecycle()
         }

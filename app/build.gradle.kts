@@ -17,8 +17,8 @@ android {
         applicationId = "com.syzygyhub.base"
         minSdk = 29
         targetSdk = 36
-        versionCode = 350000
-        versionName = "3.5.0"
+        versionCode = 350700
+        versionName = "3.5.7"
     }
 
     // Placeholders only. Set these in ~/.gradle/gradle.properties or with -P, never in the repository.
@@ -68,13 +68,6 @@ android {
     }
 }
 
-// Release unit tests prove that the demo login is not in release builds.
-androidComponents {
-    beforeVariants(selector().withBuildType("release")) {
-        it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
-    }
-}
-
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -91,6 +84,7 @@ dependencies {
     implementation(libs.syzygy.core)
     implementation(libs.syzygy.services)
     implementation(libs.syzygy.ui)
+    implementation(libs.syzygy.ai)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

@@ -3,61 +3,27 @@ package com.syzygyhub.base.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.syzygyhub.base.config.AppConfig
 import com.syzygyhub.base.di.AppModule
-import com.syzygyhub.base.features.auth.domain.AuthRepositoryProtocol
-import com.syzygyhub.base.features.auth.domain.Session
-import com.syzygyhub.base.features.auth.presentation.LoginScreen
-import com.syzygyhub.base.features.auth.presentation.LoginViewModel
-import com.syzygyhub.base.features.home.presentation.HomeScreen
-import com.syzygyhub.base.features.settings.SettingsScreen
-import com.syzygyhub.ui.android.components.feedback.LoadingView
-import kotlinx.coroutines.launch
+import com.syzygyhub.base.features.start.presentation.StartScreen
 
-/** Shows the screen that matches the auth state. */
+/** The navigation shell: shows the screen of the current route and handles the back button. */
 @Composable
 fun AppNavigation(appModule: AppModule) {
-    val dependencies by produceState<Pair<AuthRepositoryProtocol, AppConfig>?>(null, appModule) {
-        value = appModule.container.resolve(AuthRepositoryProtocol::class) to
-            appModule.container.resolve(AppConfig::class)
+    val navigator by produceState<Navigator?>(null, appModule) {
+        value = appModule.container.resolve(Navigator::class)
     }
-    val (auth, config) = dependencies ?: return LoadingView()
-    val session by auth.session.collectAsStateWithLifecycle()
-
-    when (session) {
-        Session.LOADING -> LoadingView()
-        Session.SIGNED_OUT -> {
-            val loginViewModel = viewModel { LoginViewModel(auth) }
-            LoginScreen(loginViewModel)
-        }
-        Session.SIGNED_IN -> SignedInContent(auth, config)
-    }
+    // Until the navigator is resolved, only the window background shows.
+    navigator?.let { Shell(it) }
 }
 
 @Composable
-private fun SignedInContent(
-    auth: AuthRepositoryProtocol,
-    config: AppConfig,
-) {
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+private fun Shell(navigator: Navigator) {
+    val destination by navigator.destination.collectAsStateWithLifecycle()
+    BackHandler(enabled = destination.depth > 1) { navigator.back() }
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(
-            config = config,
-            isDemoMode = auth.isDemoMode,
-            onBack = { showSettings = false },
-            onLogout = { scope.launch { auth.logout() } },
-        )
-    } else {
-        HomeScreen(onOpenSettings = { showSettings = true })
+    when (destination.route.path) {
+        Routes.START.path -> StartScreen()
     }
 }

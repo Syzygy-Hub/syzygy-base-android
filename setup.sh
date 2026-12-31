@@ -41,6 +41,7 @@ ID_RE='^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
     fail "--name must start with a letter and use only letters, digits and spaces (40 at most)."
 [[ "$ID" =~ $ID_RE ]] || fail "--id must look like com.example.myapp (lower case, at least two parts)."
 [[ ".$ID." != *.syzygy.* && ".$ID." != *.syzygyhub.* ]] || fail "--id must not use a Syzygy package."
+[[ "$ID" != *syzygybase* ]] || fail "--id must not contain the template's name."
 
 KEYWORDS=" abstract as assert boolean break byte case catch char class const continue default do double else
  enum extends false final finally float for fun goto if implements import in instanceof int interface is long
@@ -54,7 +55,10 @@ done
 
 # "my app" -> "MyApp", for class, theme and project names.
 PASCAL="$(echo "$NAME" | awk '{ for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2) }')"
-[[ "$(echo "$PASCAL" | tr '[:upper:]' '[:lower:]')" != *syzygybase* ]] || fail "--name must differ from the template's."
+LOWER="$(echo "$PASCAL" | tr '[:upper:]' '[:lower:]')"
+[[ "$LOWER" != *syzygybase* ]] || fail "--name must differ from the template's."
+PACKAGE_RE='^syzygy(foundation|core|services|ui|ai)(android)?(testing)?$'
+[[ ! "$LOWER" =~ $PACKAGE_RE ]] || fail "--name \"$NAME\" collides with a Syzygy package"
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
